@@ -174,6 +174,29 @@ NC002
 NC003
 ```
 
+### Per-capture input roots
+
+`deps.cellranger` and `deps.annotation` are roots with one `<capture>/` folder per
+capture. To take a few captures from another tree, add a `cellranger` and/or
+`annotation` column to the global captures sheet (`deps.captures`): a non-empty
+cell is used as that capture's root, an empty cell falls back to the `deps` value.
+
+```csv
+capture,cellranger,annotation
+NC001,,
+NC002,,
+NC003,data/cellranger_barnyard/count/predemux,data/cellranger_barnyard/annotation
+```
+
+Use it, for example, for captures counted against a multi-genome ("barnyard")
+reference and split to their host cells by chromium-preprocessing's
+`species-split`: their host-only matrices have the same features as the rest,
+but live in a separate output tree. The override is read from the global sheet
+only (subset sheets just select captures). Other columns of the sheet are ignored,
+and a sheet without these two columns behaves exactly as before. The override
+applies wherever the module reads a capture's matrix or annotations (per-capture
+objects, doublet detection, lineage annotation).
+
 ## Samples file (for subsetting)
 
 The optional samples CSV file (`deps.samples`) is used to subset cells to a specific cohort.

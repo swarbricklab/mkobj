@@ -22,7 +22,7 @@ rule detect_doublets:
     every called cell of the capture.
     """
     input:
-        matrix_dir = lambda wc: annotation_source(Path(config['deps']['cellranger']) / wc.capture)
+        matrix_dir = lambda wc: annotation_source(cellranger_dir(wc.capture))
     output:
         calls = temp(out_dir / "doublets/engines/scrublet/{capture}.csv")
     log:
@@ -46,7 +46,7 @@ rule extract_known_doublets:
     """
     input:
         unpack(lambda wc: {
-            "matrix_dir": annotation_source(Path(config['deps']['cellranger']) / wc.capture),
+            "matrix_dir": annotation_source(cellranger_dir(wc.capture)),
             **({"demux": annotation_source(config['deps']['demux'])} if config['deps'].get('demux') else {}),
             **({"samples": config['deps']['samples']} if config['deps'].get('samples') else {}),
         })
@@ -70,7 +70,7 @@ rule scdblfinder_params:
     """
     input:
         unpack(lambda wc: {
-            "matrix_dir": annotation_source(Path(config['deps']['cellranger']) / wc.capture),
+            "matrix_dir": annotation_source(cellranger_dir(wc.capture)),
             **({"captures_file": config['deps']['captures']}
                if config['deps'].get('captures') else {}),
             **({"lineages": str(out_dir / ("lineages/" + str(wc.capture) + ".csv"))}
@@ -102,7 +102,7 @@ rule detect_doublets_scdblfinder:
     """
     input:
         unpack(lambda wc: {
-            "matrix_dir": annotation_source(Path(config['deps']['cellranger']) / wc.capture),
+            "matrix_dir": annotation_source(cellranger_dir(wc.capture)),
             "params_csv": str(out_dir / ("doublets/scdblfinder_params/" + str(wc.capture) + ".csv")),
             "clusters": str(out_dir / ("doublets/scdblfinder_clusters/" + str(wc.capture) + ".csv")),
             **({"known": str(out_dir / ("doublets/known/" + str(wc.capture) + ".csv"))}

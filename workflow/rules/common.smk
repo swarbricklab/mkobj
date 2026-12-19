@@ -1,9 +1,34 @@
 # workflow/rules/common.smk
 # Common functions and utilities for the mkseurat workflow
 
+# ── Per-capture dep roots ───────────────────────────────────────────────────────
+# deps.cellranger and deps.annotation are roots holding one <capture>/ folder per
+# capture. The global captures sheet (deps.captures) may override either root for
+# single captures with a column of the same name: a non-empty `cellranger` or
+# `annotation` cell is used as that capture's root instead. Use it when some
+# captures were processed separately — e.g. counted against a multi-genome
+# ("barnyard") reference and split to their host cells — and live in another
+# tree. Other columns of the sheet are ignored, and a sheet without these columns
+# behaves exactly as before.
+# Parsing lives in workflow/scripts/capture_roots.py (unit-tested).
+import sys as _sys
+_sys.path.insert(0, str(Path(workflow.basedir) / "scripts"))
+import capture_roots as _capture_roots
+
+DEP_OVERRIDES = _capture_roots.read_dep_overrides(config['deps']['captures'])
+
+def dep_root(key, capture):
+    """Root of the per-capture dep `key` for `capture`: the captures sheet's `key`
+    column when it is set for this capture, else deps.<key> ('' when neither is)."""
+    return _capture_roots.dep_root(config['deps'], DEP_OVERRIDES, key, capture)
+
+def cellranger_dir(capture):
+    """The Cell Ranger matrix folder of a capture."""
+    return Path(dep_root('cellranger', capture)) / capture
+
 def get_cellranger_path(wildcards):
     """Return the path to Cell Ranger output for a capture."""
-    return Path(config['deps']['cellranger']) / wildcards.capture
+    return cellranger_dir(wildcards.capture)
 
 def annotation_source(path):
     """A directory input of an annotation-stage rule (Cell Ranger matrix, demux root),
@@ -27,8 +52,8 @@ def get_assignment_path(wildcards):
 
 def get_annotation_path(wildcards):
     """Return the path to cell annotation file for a capture."""
-    if 'annotation' in config['deps']:
-        return Path(config['deps']['annotation']) / wildcards.capture / "cell_types.csv"
+    if dep_root('annotation', wildcards.capture):
+        return Path(dep_root('annotation', wildcards.capture)) / wildcards.capture / "cell_types.csv"
     return None
 
 def get_ambient_path(wildcards):
@@ -269,9 +294,9 @@ def lineage_cfg():
 def lineage_annotation_file(capture):
     """cellranger annotate labels for a capture, or None without deps.annotation. The
     file may not exist; then the capture's crosswalk labels are NA."""
-    if not config.get('deps', {}).get('annotation'):
+    if not dep_root('annotation', capture):
         return None
-    return Path(config['deps']['annotation']) / capture / "cell_types.csv"
+    return Path(dep_root('annotation', capture)) / capture / "cell_types.csv"
 
 def lineage_model_dir():
     """Directory of the classifier used by annotate_lineages: the configured
@@ -287,7 +312,7 @@ def lineage_target_features():
     t = lineage_cfg()['train']
     if t.get('target_features'):
         return t['target_features']
-    return str(Path(config['deps']['cellranger']) / captures[0] / "features.tsv.gz")
+    return str(cellranger_dir(captures[0]) / "features.tsv.gz")
 
 def lineages_enabled():
     return bool(lineage_cfg()['enabled'])

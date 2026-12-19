@@ -18,9 +18,12 @@ rule create_anndata_object:
         # the raw deposit). The scripts still read the paths from params below; the
         # inputs exist for Snakemake's change-detection.
         unpack(lambda wc: {
-            "matrix_dir": str(Path(config['deps']['cellranger']) / wc.capture),
-            **{k: config['deps'][k] for k in ("demux", "ambient", "annotation", "samples")
+            "matrix_dir": str(cellranger_dir(wc.capture)),
+            **{k: config['deps'][k] for k in ("demux", "ambient", "samples")
                if config['deps'].get(k)},
+            # Per capture: the captures sheet may point a capture at another root.
+            **({"annotation": dep_root('annotation', wc.capture)}
+               if dep_root('annotation', wc.capture) else {}),
         })
     output:
         h5ad = temp(out_dir / "per_capture_raw/{capture}.h5ad")
@@ -28,7 +31,7 @@ rule create_anndata_object:
         log_dir / "create_anndata/{capture}.log"
     params:
         assignment_root = config['deps'].get('demux', ''),
-        annotation_root = config['deps'].get('annotation', ''),
+        annotation_root = lambda wc: dep_root('annotation', wc.capture),
         ambient_root = config['deps'].get('ambient', ''),
         samples_file = config['deps'].get('samples', ''),
         modality = config.get('params', {}).get('modality', 'auto')
