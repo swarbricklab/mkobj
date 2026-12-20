@@ -18,13 +18,13 @@
 def _merge_doublet_calls(capture_list):
     if not merge_doublet_csvs_needed():
         return []
-    return [str(out_dir / f"doublets/{c}.csv") for c in capture_list]
+    return [str(out_dir / ("doublets/" + str(c) + ".csv")) for c in capture_list]
 
 def _merge_lineages(capture_list):
     """Lineage CSVs attached as obs columns (#50)."""
     if not merge_lineage_csvs_needed():
         return []
-    return [str(out_dir / f"lineages/{c}.csv") for c in capture_list]
+    return [str(out_dir / ("lineages/" + str(c) + ".csv")) for c in capture_list]
 
 def _merge_somatifind():
     """somatifind results root, declared as an input for change detection (#50)."""

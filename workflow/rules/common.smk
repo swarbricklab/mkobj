@@ -67,7 +67,7 @@ def reference_paths():
 def _obj_path(wildcards, filename):
     """Resolve an object path under the right subset directory (or the root)."""
     if use_subsets:
-        return out_dir / f"{wildcards.subset}/{filename}"
+        return out_dir / (str(wildcards.subset) + "/" + str(filename))
     return out_dir / filename
 
 def reconcile_source_object(wildcards):
@@ -125,7 +125,7 @@ def doublet_engines():
     engines = list(config.get('params', {}).get('doublets', {}).get('engines', ['scrublet']))
     unknown = [e for e in engines if e not in DOUBLET_ENGINES]
     if unknown or not engines:
-        raise ValueError(f"params.doublets.engines={engines!r}: allowed {DOUBLET_ENGINES}")
+        raise ValueError("params.doublets.engines=" + repr(engines) + ": allowed " + str(DOUBLET_ENGINES))
     return engines
 
 def scrublet_in_merge():
@@ -137,7 +137,7 @@ def doublet_call_files():
     """The persisted per-capture doublet CSVs (empty when detection is off)."""
     if not doublets_enabled():
         return []
-    return [out_dir / f"doublets/{c}.csv" for c in captures]
+    return [out_dir / ("doublets/" + str(c) + ".csv") for c in captures]
 
 def known_doublets_enabled():
     """Genotype-detected doublets are extracted whenever SNP demux is configured."""
@@ -149,7 +149,7 @@ def doublet_params():
     d.setdefault('seed', 1)
     d.setdefault('known_use', 'discard')
     if d['known_use'] not in ('discard', 'positive'):
-        raise ValueError(f"params.doublets.known_use={d['known_use']!r}: use discard|positive")
+        raise ValueError("params.doublets.known_use=" + repr(d['known_use']) + ": use discard|positive")
     # Genes dropped from scDblFinder's expression features when known doublets are
     # training positives, so it learns "two cells" rather than "two donors"
     # (sex-chromosome genes, HLA).
@@ -159,13 +159,13 @@ def doublet_params():
     d.setdefault('positive_exclude_patterns', ['^HLA-'])
     d.setdefault('dbr_source', 'loading')
     if d['dbr_source'] not in ('genotype', 'loading', 'none'):
-        raise ValueError(f"params.doublets.dbr_source={d['dbr_source']!r}: use genotype|loading|none")
+        raise ValueError("params.doublets.dbr_source=" + repr(d['dbr_source']) + ": use genotype|loading|none")
     d['dbr_per1k'] = {'standard': 0.008, 'ht': 0.004, **d.get('dbr_per1k', {})}
     # Lineage labels as scDblFinder clusters (#47); needs params.lineages.enabled.
     d.setdefault('clusters', 'none')
     d.setdefault('min_cluster_size', 50)
     if d['clusters'] not in ('none', 'lineage_fine', 'lineage_major'):
-        raise ValueError(f"params.doublets.clusters={d['clusters']!r}: use none|lineage_fine|lineage_major")
+        raise ValueError("params.doublets.clusters=" + repr(d['clusters']) + ": use none|lineage_fine|lineage_major")
     if d['clusters'] != 'none' and not config.get('params', {}).get('lineages', {}).get('enabled'):
         raise ValueError("params.doublets.clusters needs params.lineages.enabled: true")
     # Concordance report (#48)
@@ -181,14 +181,14 @@ def doublet_report_files():
     """Per-capture and cohort concordance CSVs (#48), when enabled."""
     if not (doublets_enabled() and doublet_params()['report']):
         return []
-    return ([out_dir / f"doublets/report/concordance_{c}.csv" for c in captures]
+    return ([out_dir / ("doublets/report/concordance_" + str(c) + ".csv") for c in captures]
             + [out_dir / "doublets/report/concordance_cohort.csv"])
 
 def scdblfinder_param_files():
     """Persisted per-capture scDblFinder parameter records (#43)."""
     if not (doublets_enabled() and 'scdblfinder' in doublet_engines()):
         return []
-    return [out_dir / f"doublets/scdblfinder_params/{c}.csv" for c in captures]
+    return [out_dir / ("doublets/scdblfinder_params/" + str(c) + ".csv") for c in captures]
 
 
 # ── Per-capture lineage labels (#45) ─────────────────────────────────────────────
@@ -206,7 +206,7 @@ def _load_lineage_profile(path):
         prof = yaml.safe_load(fh) or {}
     unknown = set(prof) - set(_LINEAGE_PROFILE_KEYS) - {'name', 'description'}
     if unknown:
-        raise ValueError(f"lineage reference profile {path}: unknown keys {sorted(unknown)}")
+        raise ValueError("lineage reference profile " + str(path) + ": unknown keys " + str(sorted(unknown)))
     base = Path(path).parent
     for k in ('model', 'crosswalk'):
         if prof.get(k) and not Path(prof[k]).is_absolute():
@@ -241,12 +241,12 @@ def lineage_cfg():
     # 2021's Cancer/Normal Epithelial -> Epithelial); comes with the reference profile.
     d['agreement_collapse'] = dict(d.get('agreement_collapse') or {})
     if d['source'] not in ('model', 'crosswalk', 'both'):
-        raise ValueError(f"params.lineages.source={d['source']!r}: use model|crosswalk|both")
+        raise ValueError("params.lineages.source=" + repr(d['source']) + ": use model|crosswalk|both")
     if d.get('train'):
         t = dict(d['train'])
         missing = [k for k in _LINEAGE_TRAIN_REQUIRED if not t.get(k)]
         if missing:
-            raise ValueError(f"params.lineages.train is missing {missing}")
+            raise ValueError("params.lineages.train is missing " + str(missing))
         t.setdefault('version', Path(t['reference']).stem)
         d['train'] = t
     if d['enabled']:
@@ -255,15 +255,15 @@ def lineage_cfg():
                 raise ValueError("params.lineages: set either model (pre-trained) or train "
                                  "(train from a reference), not both")
             if not d.get('model') and not d.get('train'):
-                raise ValueError(f"params.lineages.source={d['source']} needs a classifier: "
+                raise ValueError("params.lineages.source=" + str(d['source']) + " needs a classifier: "
                                  "set params.lineages.reference, model or train")
         if d['source'] in ('crosswalk', 'both'):
             if not d.get('crosswalk'):
-                raise ValueError(f"params.lineages.source={d['source']} needs a crosswalk: "
+                raise ValueError("params.lineages.source=" + str(d['source']) + " needs a crosswalk: "
                                  "params.lineages.reference (profile), crosswalk, or "
                                  "deps.lineage_crosswalk")
             if not config.get('deps', {}).get('annotation'):
-                raise ValueError(f"params.lineages.source={d['source']} needs deps.annotation")
+                raise ValueError("params.lineages.source=" + str(d['source']) + " needs deps.annotation")
     return d
 
 def lineage_annotation_file(capture):
@@ -296,9 +296,9 @@ def lineage_files():
     """The persisted per-capture lineage CSVs (empty when disabled)."""
     if not lineages_enabled():
         return []
-    files = [out_dir / f"lineages/{c}.csv" for c in captures]
+    files = [out_dir / ("lineages/" + str(c) + ".csv") for c in captures]
     if lineage_cfg()['source'] == 'both':
-        files += [out_dir / f"lineages/agreement/{c}.csv" for c in captures]
+        files += [out_dir / ("lineages/agreement/" + str(c) + ".csv") for c in captures]
     return files
 
 
