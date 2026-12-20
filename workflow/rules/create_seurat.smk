@@ -12,14 +12,14 @@ rule create_seurat_object:
     Prefixes barcodes with capture ID to ensure uniqueness when merging.
     """
     input:
-        matrix_dir = lambda wc: Path(config['deps']['cellranger']) / wc.capture
+        matrix_dir = lambda wc: cellranger_dir(wc.capture)
     output:
         rds = temp(out_dir / "per_capture/{capture}.rds")
     log:
         log_dir / "create_seurat/{capture}.log"
     params:
         assignment_root = config['deps'].get('demux', ''),
-        annotation_root = config['deps'].get('annotation', ''),
+        annotation_root = lambda wc: dep_root('annotation', wc.capture),
         ambient_root = config['deps'].get('ambient', ''),
         samples_file = config['deps'].get('samples', ''),
         modality = config.get('params', {}).get('modality', 'auto')

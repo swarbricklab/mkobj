@@ -22,7 +22,7 @@ rule detect_doublets:
     every called cell of the capture.
     """
     input:
-        matrix_dir = lambda wc: annotation_source(Path(config['deps']['cellranger']) / wc.capture)
+        matrix_dir = lambda wc: annotation_source(cellranger_dir(wc.capture))
     output:
         calls = temp(out_dir / "doublets/engines/scrublet/{capture}.csv")
     log:
@@ -46,7 +46,7 @@ rule extract_known_doublets:
     """
     input:
         unpack(lambda wc: {
-            "matrix_dir": annotation_source(Path(config['deps']['cellranger']) / wc.capture),
+            "matrix_dir": annotation_source(cellranger_dir(wc.capture)),
             **({"demux": annotation_source(config['deps']['demux'])} if config['deps'].get('demux') else {}),
             **({"samples": config['deps']['samples']} if config['deps'].get('samples') else {}),
         })
@@ -70,10 +70,10 @@ rule scdblfinder_params:
     """
     input:
         unpack(lambda wc: {
-            "matrix_dir": annotation_source(Path(config['deps']['cellranger']) / wc.capture),
+            "matrix_dir": annotation_source(cellranger_dir(wc.capture)),
             **({"captures_file": config['deps']['captures']}
                if config['deps'].get('captures') else {}),
-            **({"lineages": str(out_dir / f"lineages/{wc.capture}.csv")}
+            **({"lineages": str(out_dir / ("lineages/" + str(wc.capture) + ".csv"))}
                if doublet_params()['clusters'] != 'none' else {}),
         })
     output:
@@ -102,10 +102,10 @@ rule detect_doublets_scdblfinder:
     """
     input:
         unpack(lambda wc: {
-            "matrix_dir": annotation_source(Path(config['deps']['cellranger']) / wc.capture),
-            "params_csv": str(out_dir / f"doublets/scdblfinder_params/{wc.capture}.csv"),
-            "clusters": str(out_dir / f"doublets/scdblfinder_clusters/{wc.capture}.csv"),
-            **({"known": str(out_dir / f"doublets/known/{wc.capture}.csv")}
+            "matrix_dir": annotation_source(cellranger_dir(wc.capture)),
+            "params_csv": str(out_dir / ("doublets/scdblfinder_params/" + str(wc.capture) + ".csv")),
+            "clusters": str(out_dir / ("doublets/scdblfinder_clusters/" + str(wc.capture) + ".csv")),
+            **({"known": str(out_dir / ("doublets/known/" + str(wc.capture) + ".csv"))}
                if known_doublets_enabled() else {}),
         })
     output:
@@ -138,7 +138,7 @@ rule combine_doublet_calls:
         unpack(lambda wc: {
             "calls": expand(out_dir / "doublets/engines/{engine}/{capture}.csv",
                             engine=doublet_engines(), capture=wc.capture),
-            **({"known": str(out_dir / f"doublets/known/{wc.capture}.csv")}
+            **({"known": str(out_dir / ("doublets/known/" + str(wc.capture) + ".csv"))}
                if known_doublets_enabled() else {}),
         })
     output:
@@ -158,9 +158,9 @@ rule doublet_concordance:
     """
     input:
         unpack(lambda wc: {
-            "calls": str(out_dir / f"doublets/{wc.capture}.csv"),
-            "known": str(out_dir / f"doublets/known/{wc.capture}.csv"),
-            **({"lineages": str(out_dir / f"lineages/{wc.capture}.csv")}
+            "calls": str(out_dir / ("doublets/" + str(wc.capture) + ".csv")),
+            "known": str(out_dir / ("doublets/known/" + str(wc.capture) + ".csv")),
+            **({"lineages": str(out_dir / ("lineages/" + str(wc.capture) + ".csv"))}
                if lineages_enabled() else {}),
         })
     output:
