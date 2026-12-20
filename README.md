@@ -90,6 +90,13 @@ The workflow profile needs the following:
 The global profile picks the queue from `mem_mb` (`normal` below about 192 GB, otherwise
 `hugemem`) and writes PBS job logs to `logs/joblogs/<rule>/`.
 
+**No f-strings in the rule files** (`workflow/Snakefile`, `workflow/rules/*.smk`). Snakemake
+7's parser re-tokenises them under Python 3.12 and puts spaces inside the braces, so
+`f"{subset}/merged.h5ad"` reaches the DAG as `" brca_mega_atlas /merged.h5ad"` and
+`{x!r}` is a syntax error. Snakemake 8 is unaffected, so this only shows under the
+global profile. Build strings with `+` or `str.format` instead; the scripts under
+`workflow/scripts/` are plain Python and can use f-strings freely.
+
 ## Workflow Structure
 
 The workflow is organized into parallel Seurat and AnnData pipelines that run concurrently:
